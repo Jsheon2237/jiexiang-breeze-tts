@@ -218,12 +218,14 @@ class BreezeTTSPlugin(Star):
             for key in ADVANCED_KEYS:
                 if key in self.config:
                     found = True
-                    if key not in advanced:
-                        advanced[key] = self.config[key]
+                    advanced[key] = self.config[key]
+                    self.config.pop(key, None)
             if advanced:
                 self.config["advanced"] = advanced
-            if not self.config.get("config_mode"):
-                self.config["config_mode"] = "进阶模式" if found else "简单模式"
+            if found:
+                self.config["config_mode"] = "进阶模式"
+            elif not self.config.get("config_mode"):
+                self.config["config_mode"] = "简单模式"
             if advanced:
                 try:
                     self.config.save_config()
