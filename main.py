@@ -174,13 +174,6 @@ class BreezeTTSPlugin(Star):
     def __init__(self, context: Context, config: AstrBotConfig | None = None):
         super().__init__(context)
         self.config = config or {}
-        # 旧版 auto_voice 布尔值迁移为概率
-        try:
-            if "voice_probability" not in self.config:
-                legacy = self.config.get("auto_voice", True)
-                self.config["voice_probability"] = 100 if legacy else 0
-        except Exception:
-            pass
         self._migrate_modes()
         self.session: aiohttp.ClientSession | None = None
         self.temp_dir = Path("data") / "temp" / "breeze_tts"
