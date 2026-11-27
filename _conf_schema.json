@@ -289,7 +289,22 @@
         "type": "bool",
         "default": true,
         "hint": "委屈说慢一点、开心说快一点，按内容自动微调语速。"
+      },
+      "daily_credit_limit": {
+        "description": "每天最多用多少积分（秒）",
+        "type": "float",
+        "default": 300,
+        "hint": "按语音时长折算：1 积分约 1 秒。达到上限后当天只发文字。0 表示不限。"
       }
+    }
+  },
+  "simple_daily_credits": {
+    "description": "每天最多用多少积分",
+    "type": "int",
+    "default": 300,
+    "hint": "Breeze 每天送 400 积分，1 积分大约 1 秒语音。填 300 表示每天最多说 300 秒，用完当天只发文字。填 0 表示不限。",
+    "condition": {
+      "config_mode": "简单模式"
     }
   }
 }

@@ -31,11 +31,13 @@ ADVANCED_KEYS = [
     "cooldown_seconds", "min_length", "blocked_words", "umo_mode", "umo_list",
     "strip_actions", "keep_text", "auto_emotion", "emotion_speed_enable",
     "min_balance", "enable_cache", "cache_ttl_hours", "group_whitelist", "style_prompt",
+    "daily_credit_limit",
 ]
 
 SIMPLE_MAP = {
     "voice_probability": ("simple_probability", 25),
     "daily_voice_limit": ("simple_daily_limit", 20),
+    "daily_credit_limit": ("simple_daily_credits", 300),
     "strip_actions": ("simple_strip_actions", True),
     "auto_emotion": ("simple_auto_emotion", True),
     "keep_text": ("simple_keep_text", False),
@@ -52,6 +54,7 @@ SIMPLE_DEFAULTS = {
     "night_end": "01:00",
     "night_probability": 50,
     "cooldown_seconds": 30,
+    "daily_credit_limit": 300,
     "min_length": 2,
     "blocked_words": [],
     "umo_mode": "all",
@@ -128,6 +131,17 @@ def _route_emotion(text: str):
         if re.search(pattern, text or ""):
             return instruction, speed
     return "", None
+
+
+def _wav_seconds(path) -> float:
+    try:
+        import wave
+        with wave.open(str(path), "rb") as handle:
+            frames = handle.getnframes()
+            rate = handle.getframerate() or 1
+            return frames / float(rate)
+    except Exception:
+        return 0.0
 
 
 def _cache_path(script: str, instructions: str, voice_id: str, speed=None) -> Path:
@@ -688,6 +702,27 @@ class BreezeTTSPlugin(Star):
         except Exception:
             return True
 
+    def _today_credits(self) -> float:
+        try:
+            data = json.loads(self._state_file().read_text(encoding="utf-8"))
+            if data.get("date") == time.strftime("%Y-%m-%d"):
+                return float(data.get("credits", 0) or 0)
+        except Exception:
+            pass
+        return 0.0
+
+    def _bump_credits(self, seconds: float) -> None:
+        if seconds <= 0:
+            return
+        path = self._state_file()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            data = {"date": time.strftime("%Y-%m-%d"), "credits": self._today_credits() + seconds,
+                    "count": self._today_voice_count(), "last_voice_ts": time.time()}
+            path.write_text(json.dumps(data), encoding="utf-8")
+        except Exception:
+            pass
+
     def _state_file(self) -> Path:
         return Path(__file__).resolve().parent / "cache" / "state.json"
 
@@ -798,6 +833,12 @@ class BreezeTTSPlugin(Star):
                 if limit > 0 and self._today_voice_count() >= limit:
                     logger.info("Breeze TTS: 今日语音已达上限 %s 条，保持文字", limit)
                     return
+                credit_limit = float(self._cfg("daily_credit_limit", 0) or 0)
+                if credit_limit > 0:
+                    used = self._today_credits()
+                    if used >= credit_limit:
+                        logger.info("Breeze TTS: 今日语音积分已用 %.0f/%.0f，保持文字", used, credit_limit)
+                        return
                 if probability <= 0:
                     logger.info("Breeze TTS: 概率为 0，保持文字")
                     return
@@ -891,6 +932,8 @@ class BreezeTTSPlugin(Star):
                 time.time() - started,
             )
 
+            if not cached:
+                self._bump_credits(_wav_seconds(path))
             self._bump_voice_count()
 
             if bool(self._cfg("keep_text", False)):
