@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import wave
 import random
 import re
 import time
@@ -134,12 +135,17 @@ def _route_emotion(text: str):
 
 
 def _wav_seconds(path) -> float:
+    """估算音频时长。Breeze 返回的 wav 头里帧数是占位值，用文件大小反推。"""
     try:
-        import wave
+        size = max(0, Path(str(path)).stat().st_size - 44)
         with wave.open(str(path), "rb") as handle:
+            rate = handle.getframerate() or 24000
+            width = handle.getsampwidth() or 2
+            channels = handle.getnchannels() or 1
             frames = handle.getnframes()
-            rate = handle.getframerate() or 1
-            return frames / float(rate)
+            if frames and frames < 0x7FFFFFFF and frames * width * channels <= size + 4096:
+                return frames / float(rate)
+        return size / float(rate * width * channels)
     except Exception:
         return 0.0
 
