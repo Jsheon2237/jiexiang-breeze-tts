@@ -119,7 +119,7 @@ python3 -m py_compile main.py                        # 语法通过
 
 压缩包不要包含 `__pycache__`、`.git`、测试数据，体积控制在 16MB 内。
 
-## 本版改动（v1.5.0，作者：街巷）
+## 本版改动（v1.6.0，作者：街巷）
 
 > 插件名：街巷的 Breeze Blue 语音插件（`astrbot_plugin_jiexiang_breeze_tts`）
 
@@ -127,13 +127,36 @@ python3 -m py_compile main.py                        # 语法通过
    朗读前去掉 `（）` 和 `()` 里的动作、旁白，只念台词；整条只有动作时退回文字发送。
 
 2. **关键词加权** `voice_keywords` + `keyword_boost`
-   回复里出现「想你」「晚安」「抱」这类词时，临时提高语音概率。例：基础 25% + 加成 40 = 65%。
+   回复里出现「想你」「晚安」「抱」这类词时，临时提高语音概率。
 
-3. **余额保护** `min_balance`
-   合成前查余额，低于阈值就不发语音、照常发文字。填 0 表示不检查。
+3. **免打扰时段** `quiet_hours_start` / `quiet_hours_end`
+   指定时间段内一律不发语音，支持跨零点。
 
-4. **合成结果缓存** `enable_cache` + `cache_ttl_hours`
-   同一句话（同音色同语气）只合成一次，之后再遇到直接复用，省钱。默认缓存 7 天。
+4. **夜间概率** `night_start` / `night_end` / `night_probability`
+   夜里把语音概率单独调高或调低，白天不受影响。
 
-5. **失败回退**
-   合成失败时不再丢消息，会自动改发文字。
+5. **每日语音上限** `daily_voice_limit`
+   一天最多发几条语音，超了只发文字，第二天自动重置。
+
+6. **自动推断语气** `auto_emotion`（默认开）
+   按内容判断「委屈 / 生气 / 撒娇 / 困」，自动生成发音语气，不额外调用模型。
+
+7. **余额保护** `min_balance`、**合成缓存** `enable_cache`、**失败回退**
+   余额低于阈值停用语音；同文复用省额度；合成失败自动改发文字。
+
+## 配置示例（女朋友型机器人）
+
+```
+voice_probability    25
+voice_keywords       想你, 晚安, 抱, 难受
+keyword_boost        40
+quiet_hours_start    01:00
+quiet_hours_end      08:00
+night_start          22:00
+night_end            01:00
+night_probability    50
+daily_voice_limit    20
+auto_emotion         true
+strip_actions        true
+min_balance          200
+```

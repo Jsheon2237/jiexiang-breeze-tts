@@ -62,6 +62,34 @@ def _strip_actions(text: str) -> str:
     return "\n".join(lines).strip()
 
 
+def _in_hour_window(start: str, end: str, hour: int) -> bool:
+    try:
+        s_hour = int(str(start).split(":")[0])
+        e_hour = int(str(end).split(":")[0])
+    except Exception:
+        return False
+    if s_hour == e_hour:
+        return False
+    if s_hour < e_hour:
+        return s_hour <= hour < e_hour
+    return hour >= s_hour or hour < e_hour
+
+
+_EMOTION_RULES = [
+    (r"哭|难受|委屈|难过|疼|伤心", "声音低一点、慢一点，带点鼻音，像刚忍住哭"),
+    (r"生气|烦|讨厌|哼|不理你|不爽", "语气短促，带一点刺，尾音往下压"),
+    (r"想你|抱|亲|喜欢|爱你|舍不得", "声音软一点，尾音轻轻拖一下，有点舍不得"),
+    (r"困|睡|晚安|累", "声音发黏、慢下来，像快睡着了"),
+]
+
+
+def _guess_instructions(text: str) -> str:
+    for pattern, instruction in _EMOTION_RULES:
+        if re.search(pattern, text or ""):
+            return instruction
+    return ""
+
+
 def _cache_path(script: str, instructions: str, voice_id: str) -> Path:
     key = hashlib.sha256(
         (str(voice_id) + "|" + str(instructions) + "|" + str(script)).encode("utf-8")
@@ -548,6 +576,29 @@ class BreezeTTSPlugin(Star):
 
     # ---------- 语音回复 ----------
 
+    def _state_file(self) -> Path:
+        return Path(__file__).resolve().parent / "cache" / "state.json"
+
+    def _today_voice_count(self) -> int:
+        try:
+            data = json.loads(self._state_file().read_text(encoding="utf-8"))
+            if data.get("date") == time.strftime("%Y-%m-%d"):
+                return int(data.get("count", 0))
+        except Exception:
+            pass
+        return 0
+
+    def _bump_voice_count(self) -> None:
+        path = self._state_file()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps({"date": time.strftime("%Y-%m-%d"), "count": self._today_voice_count() + 1}),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
+
     def _voice_probability(self) -> int:
         try:
             value = int(self._cfg("voice_probability", 100) or 0)
@@ -605,6 +656,13 @@ class BreezeTTSPlugin(Star):
             script = text
             instructions = ""
             smart = bool(self._cfg("smart_voice", True))
+            hour = time.localtime().tm_hour
+            quiet_start = str(self._cfg("quiet_hours_start", "") or "").strip()
+            quiet_end = str(self._cfg("quiet_hours_end", "") or "").strip()
+            if quiet_start and quiet_end and _in_hour_window(quiet_start, quiet_end, hour):
+                logger.info("Breeze TTS: 免打扰时段（%s-%s），保持文字", quiet_start, quiet_end)
+                return
+
             if not smart:
                 probability = self._voice_probability()
                 keywords = [str(k).strip() for k in (self._cfg("voice_keywords", []) or []) if str(k).strip()]
@@ -613,6 +671,16 @@ class BreezeTTSPlugin(Star):
                     if boost:
                         probability = min(100, probability + boost)
                         logger.info("Breeze TTS: 命中关键词，概率提升至 %s%%", probability)
+                night_start = str(self._cfg("night_start", "") or "").strip()
+                night_end = str(self._cfg("night_end", "") or "").strip()
+                night_probability = int(self._cfg("night_probability", 0) or 0)
+                if night_start and night_end and night_probability > 0 and _in_hour_window(night_start, night_end, hour):
+                    probability = night_probability
+                    logger.info("Breeze TTS: 夜间时段，概率改为 %s%%", probability)
+                limit = int(self._cfg("daily_voice_limit", 0) or 0)
+                if limit > 0 and self._today_voice_count() >= limit:
+                    logger.info("Breeze TTS: 今日语音已达上限 %s 条，保持文字", limit)
+                    return
                 if probability <= 0:
                     logger.info("Breeze TTS: 概率为 0，保持文字")
                     return
@@ -638,6 +706,9 @@ class BreezeTTSPlugin(Star):
                 script = _strip_actions(script)
                 if not script:
                     return
+            script = _clean_for_speech(script)
+            if not instructions and bool(self._cfg("auto_emotion", True)):
+                instructions = _guess_instructions(script)
             max_chars = int(self._cfg("max_chars", 1000) or 1000)
             if len(script) > max_chars:
                 logger.info(
@@ -690,6 +761,8 @@ class BreezeTTSPlugin(Star):
                 path.name,
                 time.time() - started,
             )
+
+            self._bump_voice_count()
 
             if bool(self._cfg("keep_text", False)):
                 chain.append(self._make_record(path, text))

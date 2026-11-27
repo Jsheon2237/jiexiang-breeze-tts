@@ -107,5 +107,47 @@
     "type": "float",
     "default": 168,
     "hint": "超过这个时间的缓存不再复用。默认 168 小时（7 天）。"
+  },
+  "quiet_hours_start": {
+    "description": "免打扰开始（HH:MM）",
+    "type": "string",
+    "default": "",
+    "hint": "这段时间内一律不发语音。留空表示不启用。支持跨零点，例如 01:00 到 08:00。"
+  },
+  "quiet_hours_end": {
+    "description": "免打扰结束（HH:MM）",
+    "type": "string",
+    "default": "",
+    "hint": "和上一项配合使用。"
+  },
+  "night_start": {
+    "description": "夜间时段开始（HH:MM）",
+    "type": "string",
+    "default": "",
+    "hint": "进入这个时段后语音概率改成下面的夜间概率。留空表示不启用。"
+  },
+  "night_end": {
+    "description": "夜间时段结束（HH:MM）",
+    "type": "string",
+    "default": "",
+    "hint": "离开这个时段后恢复基础概率。"
+  },
+  "night_probability": {
+    "description": "夜间语音概率",
+    "type": "int",
+    "default": 0,
+    "hint": "0 表示不启用夜间覆盖。例如填 60，夜里更容易收到语音。"
+  },
+  "daily_voice_limit": {
+    "description": "每天最多几条语音",
+    "type": "int",
+    "default": 0,
+    "hint": "0 表示不限。达到上限后当天只发文字，第二天自动重置。"
+  },
+  "auto_emotion": {
+    "description": "自动推断语气",
+    "type": "bool",
+    "default": true,
+    "hint": "根据内容自动生成发音语气（委屈、生气、撒娇、困），不额外调用模型。"
   }
 }
