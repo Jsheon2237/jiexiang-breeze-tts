@@ -28,7 +28,7 @@ from astrbot.api.web import error_response, json_response, request
 
 ADVANCED_KEYS = [
     "smart_voice", "voice_keywords", "keyword_boost", "night_start", "night_end",
-    "night_probability", "quiet_hours_start", "quiet_hours_end", "daily_voice_limit",
+    "night_probability", "quiet_hours_start", "quiet_hours_end",
     "cooldown_seconds", "min_length", "blocked_words", "umo_mode", "umo_list",
     "strip_actions", "keep_text", "auto_emotion", "emotion_speed_enable",
     "min_balance", "enable_cache", "cache_ttl_hours", "group_whitelist", "style_prompt",
@@ -37,7 +37,6 @@ ADVANCED_KEYS = [
 
 SIMPLE_MAP = {
     "voice_probability": ("simple_probability", 25),
-    "daily_voice_limit": ("simple_daily_limit", 20),
     "daily_credit_limit": ("simple_daily_credits", 300),
     "strip_actions": ("simple_strip_actions", True),
     "auto_emotion": ("simple_auto_emotion", True),
@@ -836,10 +835,6 @@ class BreezeTTSPlugin(Star):
                 if night_start and night_end and night_probability > 0 and _in_hour_window(night_start, night_end, hour):
                     probability = night_probability
                     logger.info("Breeze TTS: 夜间时段，概率改为 %s%%", probability)
-                limit = int(self._cfg("daily_voice_limit", 0) or 0)
-                if limit > 0 and self._today_voice_count() >= limit:
-                    logger.info("Breeze TTS: 今日语音已达上限 %s 条，保持文字", limit)
-                    return
                 credit_limit = float(self._cfg("daily_credit_limit", 0) or 0)
                 if credit_limit > 0:
                     used = self._today_credits()

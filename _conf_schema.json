@@ -55,15 +55,6 @@
       "config_mode": "简单模式"
     }
   },
-  "simple_daily_limit": {
-    "description": "每天最多几条语音",
-    "type": "int",
-    "default": 20,
-    "hint": "超过就只发文字，第二天自动重新算。填 0 表示不限。",
-    "condition": {
-      "config_mode": "简单模式"
-    }
-  },
   "simple_quiet_enable": {
     "description": "睡觉时间不发语音",
     "type": "bool",
@@ -236,12 +227,6 @@
         "type": "int",
         "default": 0,
         "hint": "0 表示不启用夜间覆盖。例如填 60，夜里更容易收到语音。"
-      },
-      "daily_voice_limit": {
-        "description": "每天最多几条语音",
-        "type": "int",
-        "default": 0,
-        "hint": "0 表示不限。达到上限后当天只发文字，第二天自动重置。"
       },
       "auto_emotion": {
         "description": "自动推断语气",
