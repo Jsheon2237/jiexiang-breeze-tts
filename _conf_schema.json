@@ -149,5 +149,46 @@
     "type": "bool",
     "default": true,
     "hint": "根据内容自动生成发音语气（委屈、生气、撒娇、困），不额外调用模型。"
+  },
+  "umo_mode": {
+    "description": "生效范围",
+    "type": "string",
+    "options": [
+      "all",
+      "whitelist",
+      "blacklist"
+    ],
+    "default": "all",
+    "hint": "all 全部会话；whitelist 只在这些会话发语音；blacklist 这些会话不发语音。"
+  },
+  "umo_list": {
+    "description": "会话 UMO 列表",
+    "type": "list",
+    "default": [],
+    "hint": "在聊天里发 /sid 可获取当前会话 UMO，例如 qq:FriendMessage:123456。"
+  },
+  "min_length": {
+    "description": "最短字数",
+    "type": "int",
+    "default": 2,
+    "hint": "短于这个字数就不发语音，避免「嗯」也占一条语音。"
+  },
+  "blocked_words": {
+    "description": "屏蔽词",
+    "type": "list",
+    "default": [],
+    "hint": "回复里出现这些词就不转语音，仍然发文字。"
+  },
+  "cooldown_seconds": {
+    "description": "语音冷却（秒）",
+    "type": "int",
+    "default": 0,
+    "hint": "两条语音之间至少隔这么久，防止连着刷语音。0 表示不限制。"
+  },
+  "emotion_speed_enable": {
+    "description": "情绪联动语速",
+    "type": "bool",
+    "default": true,
+    "hint": "委屈说慢一点、开心说快一点，按内容自动微调语速。"
   }
 }

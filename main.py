@@ -75,24 +75,26 @@ def _in_hour_window(start: str, end: str, hour: int) -> bool:
     return hour >= s_hour or hour < e_hour
 
 
-_EMOTION_RULES = [
-    (r"哭|难受|委屈|难过|疼|伤心", "声音低一点、慢一点，带点鼻音，像刚忍住哭"),
-    (r"生气|烦|讨厌|哼|不理你|不爽", "语气短促，带一点刺，尾音往下压"),
-    (r"想你|抱|亲|喜欢|爱你|舍不得", "声音软一点，尾音轻轻拖一下，有点舍不得"),
-    (r"困|睡|晚安|累", "声音发黏、慢下来，像快睡着了"),
+_EMOTION_ROUTES = [
+    (r"开心|高兴|好耶|哈哈|嘻嘻|真棒", "语气轻快一点，尾音往上挑", 1.05),
+    (r"难过|伤心|委屈|哭|难受|疼", "声音低一点、慢一点，带点鼻音，像刚忍住哭", 0.92),
+    (r"生气|烦|讨厌|哼|不理你|不爽", "语气短促，带一点刺，尾音往下压", 1.08),
+    (r"想你|抱|亲|喜欢|爱你|舍不得", "声音软一点，尾音轻轻拖一下", 0.98),
+    (r"困|累|睡|晚安|哈欠", "声音发黏、慢下来，像快睡着", 0.9),
+    (r"怕|担心|紧张|怎么办", "语速稍快一点，句尾有点不稳", 1.05),
 ]
 
 
-def _guess_instructions(text: str) -> str:
-    for pattern, instruction in _EMOTION_RULES:
+def _route_emotion(text: str):
+    for pattern, instruction, speed in _EMOTION_ROUTES:
         if re.search(pattern, text or ""):
-            return instruction
-    return ""
+            return instruction, speed
+    return "", None
 
 
-def _cache_path(script: str, instructions: str, voice_id: str) -> Path:
+def _cache_path(script: str, instructions: str, voice_id: str, speed=None) -> Path:
     key = hashlib.sha256(
-        (str(voice_id) + "|" + str(instructions) + "|" + str(script)).encode("utf-8")
+        (str(voice_id) + "|" + str(instructions) + "|" + str(speed) + "|" + str(script)).encode("utf-8")
     ).hexdigest()[:24]
     return Path(__file__).resolve().parent / "cache" / (key + ".wav")
 
@@ -179,7 +181,7 @@ class BreezeTTSPlugin(Star):
 
     # ---------- Breeze API ----------
 
-    async def synthesize(self, text: str, instructions: str = "") -> Path:
+    async def synthesize(self, text: str, instructions: str = "", speed_override: float | None = None) -> Path:
         """调用 Breeze 合成 wav，返回本地文件路径（Record 只接受 wav）。
 
         instructions 是发音指导（情绪、语速、重音），对应 Breeze 的 instructions 字段。
@@ -189,7 +191,7 @@ class BreezeTTSPlugin(Star):
         if not api_key or not voice_id:
             raise RuntimeError("未配置 api_key 或 voice_id")
 
-        speed = float(self._cfg("speed", 1.0) or 1.0)
+        speed = float(speed_override or self._cfg("speed", 1.0) or 1.0)
         language = str(self._cfg("language_code", "zh") or "zh")
         body = {"text": text, "language_code": language}
         if instructions:
@@ -576,6 +578,26 @@ class BreezeTTSPlugin(Star):
 
     # ---------- 语音回复 ----------
 
+    def _umo_allowed(self, event) -> bool:
+        mode = str(self._cfg("umo_mode", "all"))
+        if mode not in ("whitelist", "blacklist"):
+            return True
+        umo = str(getattr(event, "unified_msg_origin", "") or "")
+        items = [str(x).strip() for x in (self._cfg("umo_list", []) or []) if str(x).strip()]
+        if mode == "whitelist":
+            return umo in items
+        return umo not in items
+
+    def _cooldown_ok(self) -> bool:
+        seconds = int(self._cfg("cooldown_seconds", 0) or 0)
+        if seconds <= 0:
+            return True
+        try:
+            data = json.loads(self._state_file().read_text(encoding="utf-8"))
+            return time.time() - float(data.get("last_voice_ts", 0)) >= seconds
+        except Exception:
+            return True
+
     def _state_file(self) -> Path:
         return Path(__file__).resolve().parent / "cache" / "state.json"
 
@@ -593,7 +615,7 @@ class BreezeTTSPlugin(Star):
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(
-                json.dumps({"date": time.strftime("%Y-%m-%d"), "count": self._today_voice_count() + 1}),
+                json.dumps({"date": time.strftime("%Y-%m-%d"), "count": self._today_voice_count() + 1, "last_voice_ts": time.time()}),
                 encoding="utf-8",
             )
         except Exception:
@@ -652,6 +674,11 @@ class BreezeTTSPlugin(Star):
             ).strip()
             if not text:
                 return
+            if not self._umo_allowed(event):
+                return
+            if not self._cooldown_ok():
+                logger.info("Breeze TTS: 冷却中，保持文字")
+                return
 
             script = text
             instructions = ""
@@ -707,8 +734,20 @@ class BreezeTTSPlugin(Star):
                 if not script:
                     return
             script = _clean_for_speech(script)
+            emotion_speed = None
             if not instructions and bool(self._cfg("auto_emotion", True)):
-                instructions = _guess_instructions(script)
+                instructions, emotion_speed = _route_emotion(script)
+                if not bool(self._cfg("emotion_speed_enable", True)):
+                    emotion_speed = None
+
+            min_len = int(self._cfg("min_length", 2) or 2)
+            if len(script) < min_len:
+                logger.info("Breeze TTS: 文本短于 %s 字，保持文字", min_len)
+                return
+            blocked = [str(w).strip() for w in (self._cfg("blocked_words", []) or []) if str(w).strip()]
+            if any(w in script for w in blocked):
+                logger.info("Breeze TTS: 命中屏蔽词，保持文字")
+                return
             max_chars = int(self._cfg("max_chars", 1000) or 1000)
             if len(script) > max_chars:
                 logger.info(
@@ -732,7 +771,7 @@ class BreezeTTSPlugin(Star):
             voice_id = str(self._cfg("voice_id", "")).strip()
             cache_on = bool(self._cfg("enable_cache", True))
             ttl_hours = float(self._cfg("cache_ttl_hours", 168) or 168)
-            cpath = _cache_path(script, instructions, voice_id)
+            cpath = _cache_path(script, instructions, voice_id, emotion_speed)
             cached = (
                 cache_on
                 and cpath.exists()
@@ -745,7 +784,7 @@ class BreezeTTSPlugin(Star):
                 logger.info("Breeze TTS: 命中缓存（%s）", path.name)
             else:
                 try:
-                    path = await self.synthesize(script, instructions)
+                    path = await self.synthesize(script, instructions, emotion_speed)
                 except Exception as error:
                     logger.error("Breeze TTS: 合成失败，本条改发文字: %s", error)
                     return

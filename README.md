@@ -119,32 +119,26 @@ python3 -m py_compile main.py                        # 语法通过
 
 压缩包不要包含 `__pycache__`、`.git`、测试数据，体积控制在 16MB 内。
 
-## 本版改动（v1.6.0，作者：街巷）
+## 本版改动（v1.7.0，作者：街巷）
 
 > 插件名：街巷的 Breeze Blue 语音插件（`astrbot_plugin_jiexiang_breeze_tts`）
 
+借鉴了市面上语音插件的常见能力（情绪路由、字数门槛、屏蔽词、冷却、会话名单），全部适配 Breeze：
+
 1. **朗读时去掉动作** `strip_actions`（默认开）
-   朗读前去掉 `（）` 和 `()` 里的动作、旁白，只念台词；整条只有动作时退回文字发送。
-
 2. **关键词加权** `voice_keywords` + `keyword_boost`
-   回复里出现「想你」「晚安」「抱」这类词时，临时提高语音概率。
-
-3. **免打扰时段** `quiet_hours_start` / `quiet_hours_end`
-   指定时间段内一律不发语音，支持跨零点。
-
-4. **夜间概率** `night_start` / `night_end` / `night_probability`
-   夜里把语音概率单独调高或调低，白天不受影响。
-
+3. **免打扰时段** `quiet_hours_start/end`（支持跨零点）
+4. **夜间概率** `night_start/end` + `night_probability`
 5. **每日语音上限** `daily_voice_limit`
-   一天最多发几条语音，超了只发文字，第二天自动重置。
+6. **最短字数** `min_length` —— 太短的回复不占语音
+7. **屏蔽词** `blocked_words` —— 命中就不转语音
+8. **语音冷却** `cooldown_seconds` —— 两条语音之间的最小间隔
+9. **会话名单** `umo_mode` + `umo_list` —— 全部 / 白名单 / 黑名单
+10. **情绪路由** `auto_emotion` + `emotion_speed_enable`
+    按内容识别开心 / 难过 / 生气 / 撒娇 / 困 / 紧张，自动生成语气，并按情绪微调语速
+11. **余额保护** `min_balance`、**合成缓存** `enable_cache`、**失败回退**
 
-6. **自动推断语气** `auto_emotion`（默认开）
-   按内容判断「委屈 / 生气 / 撒娇 / 困」，自动生成发音语气，不额外调用模型。
-
-7. **余额保护** `min_balance`、**合成缓存** `enable_cache`、**失败回退**
-   余额低于阈值停用语音；同文复用省额度；合成失败自动改发文字。
-
-## 配置示例（女朋友型机器人）
+## 推荐配置（女朋友型机器人）
 
 ```
 voice_probability    25
@@ -156,6 +150,8 @@ night_start          22:00
 night_end            01:00
 night_probability    50
 daily_voice_limit    20
+min_length           2
+cooldown_seconds     30
 auto_emotion         true
 strip_actions        true
 min_balance          200
