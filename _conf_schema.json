@@ -1,4 +1,14 @@
 {
+  "config_mode": {
+    "description": "配置模式",
+    "type": "string",
+    "options": [
+      "简单模式",
+      "进阶模式"
+    ],
+    "default": "简单模式",
+    "hint": "简单模式只有几个开关，适合不想折腾的人；进阶模式会显示全部参数。切换后保存并重载插件。"
+  },
   "api_key": {
     "type": "string",
     "description": "Breeze API Key",
@@ -12,23 +22,11 @@
     "hint": "voc_ 开头；可用 /breeze voices 关键词 搜索",
     "default": "voc_u3nxkd5578wc"
   },
-  "voice_probability": {
-    "type": "int",
-    "description": "语音回复概率",
-    "hint": "0 = 全部文字，100 = 全部语音；开启智能判断后不生效",
-    "default": 100
-  },
-  "smart_voice": {
-    "type": "bool",
-    "description": "智能判断文字/语音",
-    "hint": "调用当前模型逐条判断：适合语音才转语音，并生成发音指导；与概率互斥",
-    "default": true
-  },
-  "style_prompt": {
-    "type": "text",
-    "description": "发音风格",
-    "hint": "可选，附加给模型的风格要求，例如：温柔一点，语速偏慢",
-    "default": ""
+  "base_url": {
+    "type": "string",
+    "description": "Breeze API 地址",
+    "hint": "一般不用改",
+    "default": "https://api.breeze.blue"
   },
   "speed": {
     "type": "float",
@@ -48,147 +46,250 @@
     "hint": "超过上限的回复保持文字发送，默认 1000（Breeze 单次上限）",
     "default": 1000
   },
-  "keep_text": {
-    "type": "bool",
-    "description": "同时保留文字",
-    "hint": "开启后语音和原文一起发送",
-    "default": false
-  },
-  "group_whitelist": {
-    "type": "text",
-    "description": "仅在这些群启用",
-    "hint": "群号用英文逗号分隔；留空表示所有群",
-    "default": ""
-  },
-  "base_url": {
-    "type": "string",
-    "description": "Breeze API 地址",
-    "hint": "一般不用改",
-    "default": "https://api.breeze.blue"
-  },
-  "strip_actions": {
-    "description": "朗读时去掉动作",
-    "type": "bool",
-    "default": true,
-    "hint": "开启后，（）和()里的动作、旁白不会被念出来，只朗读台词；整条只有动作时退回文字发送。"
-  },
-  "voice_keywords": {
-    "description": "命中就提高语音概率的关键词",
-    "type": "list",
-    "default": [
-      "想你",
-      "晚安",
-      "抱",
-      "难受",
-      "别走"
-    ],
-    "hint": "回复里出现这些词时，语音概率临时提高，配合下面的加成一使用。留空表示不启用。"
-  },
-  "keyword_boost": {
-    "description": "关键词加成（百分点）",
+  "simple_probability": {
+    "description": "多久发一次语音（百分之几）",
     "type": "int",
-    "default": 40,
-    "hint": "命中关键词时，在原来的语音概率上增加这么多，最高 100。例如概率 25 + 加成 40 = 65。"
+    "default": 25,
+    "hint": "填 25 表示平均四条回复里有一条是语音；填 0 只发文字；填 100 每条都是语音。",
+    "condition": {
+      "config_mode": "简单模式"
+    }
   },
-  "min_balance": {
-    "description": "余额低于此值就不发语音",
-    "type": "float",
-    "default": 0,
-    "hint": "填 0 表示不检查。填 200 表示余额低于 200 时自动停用语音、照常发文字，避免把额度用爆。"
-  },
-  "enable_cache": {
-    "description": "缓存合成结果",
-    "type": "bool",
-    "default": true,
-    "hint": "开启后同一句话（同音色同语气）只合成一次，之后再遇到直接复用，省钱。"
-  },
-  "cache_ttl_hours": {
-    "description": "缓存有效期（小时）",
-    "type": "float",
-    "default": 168,
-    "hint": "超过这个时间的缓存不再复用。默认 168 小时（7 天）。"
-  },
-  "quiet_hours_start": {
-    "description": "免打扰开始（HH:MM）",
-    "type": "string",
-    "default": "",
-    "hint": "这段时间内一律不发语音。留空表示不启用。支持跨零点，例如 01:00 到 08:00。"
-  },
-  "quiet_hours_end": {
-    "description": "免打扰结束（HH:MM）",
-    "type": "string",
-    "default": "",
-    "hint": "和上一项配合使用。"
-  },
-  "night_start": {
-    "description": "夜间时段开始（HH:MM）",
-    "type": "string",
-    "default": "",
-    "hint": "进入这个时段后语音概率改成下面的夜间概率。留空表示不启用。"
-  },
-  "night_end": {
-    "description": "夜间时段结束（HH:MM）",
-    "type": "string",
-    "default": "",
-    "hint": "离开这个时段后恢复基础概率。"
-  },
-  "night_probability": {
-    "description": "夜间语音概率",
-    "type": "int",
-    "default": 0,
-    "hint": "0 表示不启用夜间覆盖。例如填 60，夜里更容易收到语音。"
-  },
-  "daily_voice_limit": {
+  "simple_daily_limit": {
     "description": "每天最多几条语音",
     "type": "int",
-    "default": 0,
-    "hint": "0 表示不限。达到上限后当天只发文字，第二天自动重置。"
+    "default": 20,
+    "hint": "超过就只发文字，第二天自动重新算。填 0 表示不限。",
+    "condition": {
+      "config_mode": "简单模式"
+    }
   },
-  "auto_emotion": {
-    "description": "自动推断语气",
+  "simple_quiet_enable": {
+    "description": "睡觉时间不发语音",
     "type": "bool",
     "default": true,
-    "hint": "根据内容自动生成发音语气（委屈、生气、撒娇、困），不额外调用模型。"
+    "hint": "打开后，下面那段时间里她只发文字，不会用语音吵你。",
+    "condition": {
+      "config_mode": "简单模式"
+    }
   },
-  "umo_mode": {
-    "description": "生效范围",
+  "simple_quiet_start": {
+    "description": "从不发语音的时间（开始）",
     "type": "string",
-    "options": [
-      "all",
-      "whitelist",
-      "blacklist"
-    ],
-    "default": "all",
-    "hint": "all 全部会话；whitelist 只在这些会话发语音；blacklist 这些会话不发语音。"
+    "default": "01:00",
+    "hint": "24 小时制，例如 01:00。支持跨零点。",
+    "condition": {
+      "config_mode": "简单模式"
+    }
   },
-  "umo_list": {
-    "description": "会话 UMO 列表",
-    "type": "list",
-    "default": [],
-    "hint": "在聊天里发 /sid 可获取当前会话 UMO，例如 qq:FriendMessage:123456。"
+  "simple_quiet_end": {
+    "description": "从不发语音的时间（结束）",
+    "type": "string",
+    "default": "08:00",
+    "hint": "24 小时制，例如 08:00。",
+    "condition": {
+      "config_mode": "简单模式"
+    }
   },
-  "min_length": {
-    "description": "最短字数",
-    "type": "int",
-    "default": 2,
-    "hint": "短于这个字数就不发语音，避免「嗯」也占一条语音。"
-  },
-  "blocked_words": {
-    "description": "屏蔽词",
-    "type": "list",
-    "default": [],
-    "hint": "回复里出现这些词就不转语音，仍然发文字。"
-  },
-  "cooldown_seconds": {
-    "description": "语音冷却（秒）",
-    "type": "int",
-    "default": 0,
-    "hint": "两条语音之间至少隔这么久，防止连着刷语音。0 表示不限制。"
-  },
-  "emotion_speed_enable": {
-    "description": "情绪联动语速",
+  "simple_strip_actions": {
+    "description": "不念动作（只念台词）",
     "type": "bool",
     "default": true,
-    "hint": "委屈说慢一点、开心说快一点，按内容自动微调语速。"
+    "hint": "开启后，（往被子里缩了缩）这种括号内容不会被念出来。",
+    "condition": {
+      "config_mode": "简单模式"
+    }
+  },
+  "simple_auto_emotion": {
+    "description": "按情绪调整语气",
+    "type": "bool",
+    "default": true,
+    "hint": "委屈时声音低、慢；生气时短促；撒娇时软。不额外花钱。",
+    "condition": {
+      "config_mode": "简单模式"
+    }
+  },
+  "simple_keep_text": {
+    "description": "语音之外再发一遍文字",
+    "type": "bool",
+    "default": false,
+    "hint": "开启后每条语音下面还会跟一段文字，方便看。",
+    "condition": {
+      "config_mode": "简单模式"
+    }
+  },
+  "simple_min_balance": {
+    "description": "余额低于这个数就停语音",
+    "type": "int",
+    "default": 200,
+    "hint": "防止把额度用爆。填 0 表示不检查。",
+    "condition": {
+      "config_mode": "简单模式"
+    }
+  },
+  "advanced": {
+    "description": "进阶设置",
+    "type": "object",
+    "hint": "只有进阶模式才会显示，参数含义见每项说明。",
+    "condition": {
+      "config_mode": "进阶模式"
+    },
+    "items": {
+      "voice_probability": {
+        "type": "int",
+        "description": "语音回复概率",
+        "hint": "0 = 全部文字，100 = 全部语音；开启智能判断后不生效",
+        "default": 100
+      },
+      "smart_voice": {
+        "type": "bool",
+        "description": "智能判断文字/语音",
+        "hint": "调用当前模型逐条判断：适合语音才转语音，并生成发音指导；与概率互斥",
+        "default": true
+      },
+      "style_prompt": {
+        "type": "text",
+        "description": "发音风格",
+        "hint": "可选，附加给模型的风格要求，例如：温柔一点，语速偏慢",
+        "default": ""
+      },
+      "keep_text": {
+        "type": "bool",
+        "description": "同时保留文字",
+        "hint": "开启后语音和原文一起发送",
+        "default": false
+      },
+      "group_whitelist": {
+        "type": "text",
+        "description": "仅在这些群启用",
+        "hint": "群号用英文逗号分隔；留空表示所有群",
+        "default": ""
+      },
+      "strip_actions": {
+        "description": "朗读时去掉动作",
+        "type": "bool",
+        "default": true,
+        "hint": "开启后，（）和()里的动作、旁白不会被念出来，只朗读台词；整条只有动作时退回文字发送。"
+      },
+      "voice_keywords": {
+        "description": "命中就提高语音概率的关键词",
+        "type": "list",
+        "default": [
+          "想你",
+          "晚安",
+          "抱",
+          "难受",
+          "别走"
+        ],
+        "hint": "回复里出现这些词时，语音概率临时提高，配合下面的加成一使用。留空表示不启用。"
+      },
+      "keyword_boost": {
+        "description": "关键词加成（百分点）",
+        "type": "int",
+        "default": 40,
+        "hint": "命中关键词时，在原来的语音概率上增加这么多，最高 100。例如概率 25 + 加成 40 = 65。"
+      },
+      "min_balance": {
+        "description": "余额低于此值就不发语音",
+        "type": "float",
+        "default": 0,
+        "hint": "填 0 表示不检查。填 200 表示余额低于 200 时自动停用语音、照常发文字，避免把额度用爆。"
+      },
+      "enable_cache": {
+        "description": "缓存合成结果",
+        "type": "bool",
+        "default": true,
+        "hint": "开启后同一句话（同音色同语气）只合成一次，之后再遇到直接复用，省钱。"
+      },
+      "cache_ttl_hours": {
+        "description": "缓存有效期（小时）",
+        "type": "float",
+        "default": 168,
+        "hint": "超过这个时间的缓存不再复用。默认 168 小时（7 天）。"
+      },
+      "quiet_hours_start": {
+        "description": "免打扰开始（HH:MM）",
+        "type": "string",
+        "default": "",
+        "hint": "这段时间内一律不发语音。留空表示不启用。支持跨零点，例如 01:00 到 08:00。"
+      },
+      "quiet_hours_end": {
+        "description": "免打扰结束（HH:MM）",
+        "type": "string",
+        "default": "",
+        "hint": "和上一项配合使用。"
+      },
+      "night_start": {
+        "description": "夜间时段开始（HH:MM）",
+        "type": "string",
+        "default": "",
+        "hint": "进入这个时段后语音概率改成下面的夜间概率。留空表示不启用。"
+      },
+      "night_end": {
+        "description": "夜间时段结束（HH:MM）",
+        "type": "string",
+        "default": "",
+        "hint": "离开这个时段后恢复基础概率。"
+      },
+      "night_probability": {
+        "description": "夜间语音概率",
+        "type": "int",
+        "default": 0,
+        "hint": "0 表示不启用夜间覆盖。例如填 60，夜里更容易收到语音。"
+      },
+      "daily_voice_limit": {
+        "description": "每天最多几条语音",
+        "type": "int",
+        "default": 0,
+        "hint": "0 表示不限。达到上限后当天只发文字，第二天自动重置。"
+      },
+      "auto_emotion": {
+        "description": "自动推断语气",
+        "type": "bool",
+        "default": true,
+        "hint": "根据内容自动生成发音语气（委屈、生气、撒娇、困），不额外调用模型。"
+      },
+      "umo_mode": {
+        "description": "生效范围",
+        "type": "string",
+        "options": [
+          "all",
+          "whitelist",
+          "blacklist"
+        ],
+        "default": "all",
+        "hint": "all 全部会话；whitelist 只在这些会话发语音；blacklist 这些会话不发语音。"
+      },
+      "umo_list": {
+        "description": "会话 UMO 列表",
+        "type": "list",
+        "default": [],
+        "hint": "在聊天里发 /sid 可获取当前会话 UMO，例如 qq:FriendMessage:123456。"
+      },
+      "min_length": {
+        "description": "最短字数",
+        "type": "int",
+        "default": 2,
+        "hint": "短于这个字数就不发语音，避免「嗯」也占一条语音。"
+      },
+      "blocked_words": {
+        "description": "屏蔽词",
+        "type": "list",
+        "default": [],
+        "hint": "回复里出现这些词就不转语音，仍然发文字。"
+      },
+      "cooldown_seconds": {
+        "description": "语音冷却（秒）",
+        "type": "int",
+        "default": 0,
+        "hint": "两条语音之间至少隔这么久，防止连着刷语音。0 表示不限制。"
+      },
+      "emotion_speed_enable": {
+        "description": "情绪联动语速",
+        "type": "bool",
+        "default": true,
+        "hint": "委屈说慢一点、开心说快一点，按内容自动微调语速。"
+      }
+    }
   }
 }

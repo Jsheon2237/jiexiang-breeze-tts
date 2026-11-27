@@ -2,7 +2,7 @@ name: astrbot_plugin_jiexiang_breeze_tts
 display_name: 街巷的 Breeze Blue 语音插件
 short_desc: 用 Breeze TTS 把 AI 回复自动转成语音
 desc: 接入 Breeze TTS，把机器人的文字回复自动转成语音消息。支持语音回复概率（0-100）、智能判断、音色与语速、单条字数上限、群白名单，以及余额查询和音色搜索指令。
-version: 1.7.0
+version: 1.8.0
 author: 街巷
 repo: https://github.com/Jsheon2237/jiexiang-breeze-tts
 astrbot_version: '>=4.11.0'

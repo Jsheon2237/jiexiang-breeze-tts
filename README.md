@@ -119,40 +119,24 @@ python3 -m py_compile main.py                        # 语法通过
 
 压缩包不要包含 `__pycache__`、`.git`、测试数据，体积控制在 16MB 内。
 
-## 本版改动（v1.7.0，作者：街巷）
+## 本版改动（v1.8.0，作者：街巷）
 
 > 插件名：街巷的 Breeze Blue 语音插件（`astrbot_plugin_jiexiang_breeze_tts`）
 
-借鉴了市面上语音插件的常见能力（情绪路由、字数门槛、屏蔽词、冷却、会话名单），全部适配 Breeze：
+### 新增：简单模式 / 进阶模式
 
-1. **朗读时去掉动作** `strip_actions`（默认开）
-2. **关键词加权** `voice_keywords` + `keyword_boost`
-3. **免打扰时段** `quiet_hours_start/end`（支持跨零点）
-4. **夜间概率** `night_start/end` + `night_probability`
-5. **每日语音上限** `daily_voice_limit`
-6. **最短字数** `min_length` —— 太短的回复不占语音
-7. **屏蔽词** `blocked_words` —— 命中就不转语音
-8. **语音冷却** `cooldown_seconds` —— 两条语音之间的最小间隔
-9. **会话名单** `umo_mode` + `umo_list` —— 全部 / 白名单 / 黑名单
-10. **情绪路由** `auto_emotion` + `emotion_speed_enable`
-    按内容识别开心 / 难过 / 生气 / 撒娇 / 困 / 紧张，自动生成语气，并按情绪微调语速
-11. **余额保护** `min_balance`、**合成缓存** `enable_cache`、**失败回退**
+配置面板最上方多了「配置模式」：
 
-## 推荐配置（女朋友型机器人）
+- **简单模式**（默认）：只有几个中文开关
+  - 多久发一次语音（百分之几）
+  - 每天最多几条语音
+  - 睡觉时间不发语音（开始/结束时间）
+  - 不念动作、按情绪调整语气、语音之外再发一遍文字
+  - 余额低于多少就停语音
+- **进阶模式**：原来那一整套参数（关键词加权、夜间概率、冷却、最短字数、屏蔽词、会话名单、缓存、智能判断…）
 
-```
-voice_probability    25
-voice_keywords       想你, 晚安, 抱, 难受
-keyword_boost        40
-quiet_hours_start    01:00
-quiet_hours_end      08:00
-night_start          22:00
-night_end            01:00
-night_probability    50
-daily_voice_limit    20
-min_length           2
-cooldown_seconds     30
-auto_emotion         true
-strip_actions        true
-min_balance          200
-```
+旧版本升级上来会自动切到进阶模式，原有设置不会丢。
+
+### 之前的功能（保留）
+
+朗读去掉动作、关键词加权、免打扰、夜间概率、每日上限、最短字数、屏蔽词、冷却、会话名单、情绪路由、余额保护、合成缓存、失败回退。

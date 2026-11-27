@@ -25,6 +25,44 @@ from astrbot.api.provider import ProviderRequest
 from astrbot.api.star import Context, Star
 from astrbot.api.web import error_response, json_response, request
 
+ADVANCED_KEYS = [
+    "smart_voice", "voice_keywords", "keyword_boost", "night_start", "night_end",
+    "night_probability", "quiet_hours_start", "quiet_hours_end", "daily_voice_limit",
+    "cooldown_seconds", "min_length", "blocked_words", "umo_mode", "umo_list",
+    "strip_actions", "keep_text", "auto_emotion", "emotion_speed_enable",
+    "min_balance", "enable_cache", "cache_ttl_hours", "group_whitelist", "style_prompt",
+]
+
+SIMPLE_MAP = {
+    "voice_probability": ("simple_probability", 25),
+    "daily_voice_limit": ("simple_daily_limit", 20),
+    "strip_actions": ("simple_strip_actions", True),
+    "auto_emotion": ("simple_auto_emotion", True),
+    "keep_text": ("simple_keep_text", False),
+    "min_balance": ("simple_min_balance", 200),
+    "quiet_hours_start": ("simple_quiet_start", "01:00"),
+    "quiet_hours_end": ("simple_quiet_end", "08:00"),
+}
+
+SIMPLE_DEFAULTS = {
+    "smart_voice": False,
+    "voice_keywords": ["想你", "晚安", "抱", "难受", "别走"],
+    "keyword_boost": 40,
+    "night_start": "22:00",
+    "night_end": "01:00",
+    "night_probability": 50,
+    "cooldown_seconds": 30,
+    "min_length": 2,
+    "blocked_words": [],
+    "umo_mode": "all",
+    "umo_list": [],
+    "emotion_speed_enable": True,
+    "enable_cache": True,
+    "cache_ttl_hours": 168,
+    "group_whitelist": "",
+    "style_prompt": "",
+}
+
 PLUGIN_NAME = "astrbot_plugin_jiexiang_breeze_tts"
 DEFAULT_BASE = "https://api.breeze.blue"
 # 这些平台适配器不支持语音消息（QQ 官方机器人支持，会转成 silk 发送）
@@ -124,6 +162,7 @@ class BreezeTTSPlugin(Star):
                 self.config["voice_probability"] = 100 if legacy else 0
         except Exception:
             pass
+        self._migrate_modes()
         self.session: aiohttp.ClientSession | None = None
         self.temp_dir = Path("data") / "temp" / "breeze_tts"
         self.temp_dir.mkdir(parents=True, exist_ok=True)
@@ -163,8 +202,56 @@ class BreezeTTSPlugin(Star):
         if self.session and not self.session.closed:
             await self.session.close()
 
+    def _simple_mode(self) -> bool:
+        try:
+            return str(self.config.get("config_mode", "简单模式")) != "进阶模式"
+        except Exception:
+            return True
+
+    def _migrate_modes(self) -> None:
+        """把旧版扁平配置挪进 advanced，并决定默认模式。"""
+        try:
+            advanced = self.config.get("advanced")
+            if not isinstance(advanced, dict):
+                advanced = {}
+            found = False
+            for key in ADVANCED_KEYS:
+                if key in self.config:
+                    found = True
+                    if key not in advanced:
+                        advanced[key] = self.config[key]
+            if advanced:
+                self.config["advanced"] = advanced
+            if not self.config.get("config_mode"):
+                self.config["config_mode"] = "进阶模式" if found else "简单模式"
+            if advanced:
+                try:
+                    self.config.save_config()
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
     def _cfg(self, key: str, default=None):
-        value = self.config.get(key, default)
+        value = None
+        if key in ADVANCED_KEYS:
+            if self._simple_mode():
+                mapped = SIMPLE_MAP.get(key)
+                if mapped:
+                    if key in ("quiet_hours_start", "quiet_hours_end") and not bool(
+                        self.config.get("simple_quiet_enable", True)
+                    ):
+                        value = ""
+                    else:
+                        value = self.config.get(mapped[0], mapped[1])
+                elif key in SIMPLE_DEFAULTS:
+                    value = SIMPLE_DEFAULTS[key]
+            if value is None or value == "":
+                advanced = self.config.get("advanced")
+                if isinstance(advanced, dict):
+                    value = advanced.get(key)
+        if value is None or value == "":
+            value = self.config.get(key, default)
         return default if value is None or value == "" else value
 
     def _base(self) -> str:
