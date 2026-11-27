@@ -214,6 +214,7 @@ class BreezeTTSPlugin(Star):
             advanced = self.config.get("advanced")
             if not isinstance(advanced, dict):
                 advanced = {}
+            had_advanced = bool(advanced)
             found = False
             for key in ADVANCED_KEYS:
                 if key in self.config:
@@ -222,7 +223,7 @@ class BreezeTTSPlugin(Star):
                     self.config.pop(key, None)
             if advanced:
                 self.config["advanced"] = advanced
-            if found:
+            if found and not had_advanced:
                 self.config["config_mode"] = "进阶模式"
             elif not self.config.get("config_mode"):
                 self.config["config_mode"] = "简单模式"
