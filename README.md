@@ -9,7 +9,7 @@ Fork 自 [hangdingding/AstrBot-breezetts](https://github.com/hangdingding/AstrBo
 在 AstrBot 面板 → 插件 → 从仓库安装，填：
 
 ```
-https://github.com/<你的用户名>/<仓库名>
+https://github.com/Jsheon2237/jiexiang-breeze-tts
 ```
 
 或者把本目录放进 `data/plugins/` 后重载插件。
