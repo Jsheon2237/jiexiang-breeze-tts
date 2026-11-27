@@ -740,7 +740,8 @@ class BreezeTTSPlugin(Star):
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(
-                json.dumps({"date": time.strftime("%Y-%m-%d"), "count": self._today_voice_count() + 1, "last_voice_ts": time.time()}),
+                json.dumps({"date": time.strftime("%Y-%m-%d"), "count": self._today_voice_count() + 1,
+                            "last_voice_ts": time.time(), "credits": self._today_credits()}),
                 encoding="utf-8",
             )
         except Exception:
