@@ -149,11 +149,21 @@ def _wav_seconds(path) -> float:
         return 0.0
 
 
+def _plugin_data_dir() -> Path:
+    """插件持久化目录：data/plugin_data/<plugin_name>，不用安装目录。"""
+    try:
+        from astrbot.api.star import StarTools
+
+        return Path(str(StarTools.get_data_dir(PLUGIN_NAME)))
+    except Exception:
+        return Path("data") / "plugin_data" / PLUGIN_NAME
+
+
 def _cache_path(script: str, instructions: str, voice_id: str, speed=None) -> Path:
     key = hashlib.sha256(
         (str(voice_id) + "|" + str(instructions) + "|" + str(speed) + "|" + str(script)).encode("utf-8")
     ).hexdigest()[:24]
-    return Path(__file__).resolve().parent / "cache" / (key + ".wav")
+    return _plugin_data_dir() / "cache" / (key + ".wav")
 
 
 def _extract_json(raw: str) -> dict:
@@ -176,6 +186,7 @@ class BreezeTTSPlugin(Star):
         self.config = config or {}
         self._migrate_modes()
         self.session: aiohttp.ClientSession | None = None
+        self._migrate_legacy_storage()
         self.temp_dir = Path("data") / "temp" / "breeze_tts"
         self.temp_dir.mkdir(parents=True, exist_ok=True)
 
@@ -219,6 +230,26 @@ class BreezeTTSPlugin(Star):
             return str(self.config.get("config_mode", "简单模式")) != "进阶模式"
         except Exception:
             return True
+
+    def _migrate_legacy_storage(self) -> None:
+        """把旧版写在插件目录里的 cache/state 迁到 data/plugin_data 下。"""
+        try:
+            legacy = Path(__file__).resolve().parent / "cache"
+            if not legacy.exists():
+                return
+            target = _plugin_data_dir()
+            target.mkdir(parents=True, exist_ok=True)
+            state = legacy / "state.json"
+            if state.exists() and not (target / "state.json").exists():
+                shutil.copyfile(state, target / "state.json")
+            target_cache = target / "cache"
+            target_cache.mkdir(parents=True, exist_ok=True)
+            for item in legacy.glob("*.wav"):
+                dest = target_cache / item.name
+                if not dest.exists():
+                    shutil.copyfile(item, dest)
+        except Exception:
+            pass
 
     def _migrate_modes(self) -> None:
         """把旧版扁平配置挪进 advanced，并决定默认模式。"""
@@ -722,7 +753,7 @@ class BreezeTTSPlugin(Star):
             pass
 
     def _state_file(self) -> Path:
-        return Path(__file__).resolve().parent / "cache" / "state.json"
+        return _plugin_data_dir() / "state.json"
 
     def _today_voice_count(self) -> int:
         try:
